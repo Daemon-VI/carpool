@@ -18,12 +18,28 @@
 
 Both `tsc` passes are clean. 37 unit tests pass.
 
+## Running on a real device
+
+**As of 14 August 2026 the app launches on an Android phone against the live
+Supabase project.** That closes the longest-standing gap: it now renders, not
+just bundles.
+
+Two things had to be fixed to get there, both worth remembering:
+
+- **`EXPO_PUBLIC_SUPABASE_URL` must be the bare project URL**, with no
+  `/rest/v1/` on the end — supabase-js appends that itself, and the doubled path
+  404s every request.
+- **Expo Go cannot reach Metro over this network.** Metro was listening, the QR
+  carried the right IP and the firewall allowed the node binary, which points to
+  AP isolation on the router. Use `npx expo start --tunnel -c`; `@expo/ngrok` is
+  already a devDependency. The `-c` is required after any `.env` change, because
+  `EXPO_PUBLIC_*` values are inlined at bundle time.
+
 ## What has NOT been verified
 
-**The app has still never been rendered on a device.** Everything below the UI
-is tested against a real database, but layout, touch targets and the actual
-sign-in flow on a phone are unproven. `npm run web` is the fastest way to close
-most of that.
+How much of the UI has actually been exercised on device is still unknown —
+launching is not the same as having logged a trip and produced a bill. Layout
+and touch targets across the eight screens remain unconfirmed.
 
 Specifically unproven:
 
