@@ -15,6 +15,8 @@
 | Group admin, platform admin | Complete | Both suites |
 | Admin editing any pool's trips | Complete | Both suites, including the negative case |
 | App screens (8) | Complete | Bundles for Android (911), iOS (912), web (550 modules) |
+| Installable web app (PWA) | Complete | Built and served locally; manifest, icons and iOS meta verified |
+| Password recovery screen | Complete | Typechecks and bundles; **not tested against a real inbox** |
 | Keep-alive for Supabase pausing | Written | **Never run — needs a deployed project** |
 
 Both `tsc` passes are clean. 37 unit tests pass.
@@ -44,9 +46,13 @@ and touch targets across the eight screens remain unconfirmed.
 
 Specifically unproven:
 
-- **Password reset.** `resetPasswordForEmail` sends a link that opens a web
-  page; the app has no deep-link handler for completing the reset in-app. On a
-  real project the user would land in a browser. This is the largest known gap.
+- **Password reset end to end.** The flow is now built: a recovery link lands on
+  the web app, `PASSWORD_RECOVERY` from `onAuthStateChange` gates the whole app
+  behind a *Choose a new password* screen, and the tokens are stripped from the
+  URL afterwards. It has not been exercised against a real inbox, and it needs
+  the deployed URL set as **Site URL** in Supabase to work at all.
+  On a *native* build there is still no `carpool://` deep-link handler, so reset
+  there continues to hand off to a browser.
 - **Email confirmation.** If the Supabase project has confirmations enabled,
   signup will not sign the user straight in. The screen says so, but the flow
   has only been tested with confirmations off (the local default).

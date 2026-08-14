@@ -1,0 +1,7 @@
+# Single-page-app fallback for Netlify and Cloudflare Pages.
+#
+# React Navigation puts real paths in the address bar (/Bill, /Members), but
+# only index.html exists on disk. Without this, refreshing on any screen other
+# than the home screen returns 404. Real files are matched first, so the bundle
+# and icons still serve normally.
+/*  /index.html  200

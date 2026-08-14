@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+    <!-- viewport-fit=cover lets the app paint under the iPhone notch and home
+         indicator once it is installed to the home screen. user-scalable=no
+         stops a double-tap on a number field from zooming the whole layout. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no, viewport-fit=cover"
+    />
+
+    <title>Carpool</title>
+    <meta name="description" content="Log who drove and who rode, and settle the fuel cost once a month." />
+
+    <!-- Installable web app. Android reads the manifest; iOS ignores most of it
+         and needs its own meta tags below, which is why both are here. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#0F766E" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B1017" media="(prefers-color-scheme: dark)" />
+
+    <!-- iOS: Add to Home Screen. Without apple-mobile-web-app-capable the app
+         opens in a Safari tab with browser chrome instead of full screen. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Carpool" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+
+    <!-- The react-native-web recommended reset.
+         https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        /* Painted before the JS bundle loads, so a slow connection shows the
+           app's own background rather than a white flash. */
+        background-color: #f4f6f8;
+        overscroll-behavior-y: none;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #0b1017;
+        }
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

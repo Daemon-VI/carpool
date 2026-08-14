@@ -16,6 +16,7 @@ import BillScreen from './src/screens/BillScreen';
 import GroupGateScreen from './src/screens/GroupGateScreen';
 import LogTripScreen from './src/screens/LogTripScreen';
 import MembersScreen from './src/screens/MembersScreen';
+import SetPasswordScreen from './src/screens/SetPasswordScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SignInScreen from './src/screens/SignInScreen';
 import TodayScreen from './src/screens/TodayScreen';
@@ -92,7 +93,7 @@ function GroupRouter() {
 }
 
 function Root() {
-  const { session, loading } = useAuth();
+  const { session, loading, passwordRecovery } = useAuth();
 
   // Rendering the login screen before the stored session is read would flash it
   // at every already-signed-in user on every cold start.
@@ -102,6 +103,16 @@ function Root() {
     return (
       <Bare>
         <SignInScreen />
+      </Bare>
+    );
+  }
+
+  // A recovery link signs the user in, so this has to come before everything
+  // else — otherwise they reach their trips with the old password still live.
+  if (passwordRecovery) {
+    return (
+      <Bare>
+        <SetPasswordScreen />
       </Bare>
     );
   }

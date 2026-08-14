@@ -66,7 +66,42 @@ paused project means a dead app until someone clicks restore in the dashboard.
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` as repository secrets to arm it. The Pro
 plan removes the risk outright.
 
-### 6. Build a real app for the pool
+### 6a. Ship it as a web app (recommended)
+
+The same codebase runs in a browser, and for a pool this size that is the
+easiest thing to operate: no install, no store review, no Apple Developer
+account, nothing running on your laptop.
+
+```bash
+npm run build:web        # static site into dist/
+npm run preview:web      # check it at http://localhost:4173 first
+```
+
+Then deploy `dist/` to any static host — all free, all always-on:
+
+```bash
+npx vercel deploy dist --prod          # or
+npx netlify deploy --dir=dist --prod   # or drag dist/ onto app.netlify.com/drop
+```
+
+`public/vercel.json` and `public/_redirects` are copied into the build, so the
+single-page fallback works on Vercel, Netlify and Cloudflare Pages without extra
+setup. Without it, refreshing on any screen but the home screen 404s — React
+Navigation puts real paths in the address bar but only `index.html` exists.
+
+**It installs like an app.** The build ships a web manifest and the iOS meta
+tags, so *Add to Home Screen* on either phone gives a full-screen icon with no
+browser chrome. Android will offer to install it outright.
+
+After deploying, set the URL as **Site URL** in Supabase → Authentication → URL
+Configuration. Password reset links point there, and the app handles the
+handover: arriving on a recovery link drops you on a *Choose a new password*
+screen before anything else, then clears the tokens out of the address bar.
+
+The credentials are read from `.env` at build time, so build locally — nothing
+needs configuring on the host.
+
+### 6b. Build a native app
 
 **Expo Go is not a way to run this app.** It downloads the JavaScript from the
 Metro server on your computer every launch, so closing that terminal kills the

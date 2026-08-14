@@ -8,6 +8,7 @@ node_modules/
 dist/
 web-build/
 expo-env.d.ts
+# `dist/` above is the web build output — regenerate with `npm run build:web`.
 
 # Native
 .kotlin/

@@ -9,10 +9,17 @@ interface AuthValue {
   profile: Profile | null;
   /** True until the stored session has been read from disk. */
   loading: boolean;
+  /**
+   * The user arrived through a password-reset link and owes us a new password
+   * before they can do anything else. Supabase signs them in to do it, so
+   * without this flag they would land on the app with the old password intact.
+   */
+  passwordRecovery: boolean;
   signIn(email: string, password: string): Promise<void>;
   signUp(email: string, password: string, name: string): Promise<void>;
   signOut(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
+  updatePassword(password: string): Promise<void>;
   reloadProfile(): Promise<void>;
 }
 
@@ -22,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -39,8 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Fires on sign in, sign out, and every token refresh. Without this the app
     // keeps a stale session object after the refresh token rotates.
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
-      if (alive) setSession(next);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      if (!alive) return;
+      setSession(next);
+
+      // Clicking a reset link signs the user in with a recovery session. Unless
+      // we intercept it they land straight in the app, still on the old
+      // password, wondering whether the reset worked.
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+      if (event === 'SIGNED_OUT') setPasswordRecovery(false);
     });
 
     return () => {
@@ -74,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       profile,
       loading,
+      passwordRecovery,
 
       async signIn(email, password) {
         const { error } = await supabase.auth.signInWithPassword({
@@ -100,15 +116,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
 
       async sendPasswordReset(email) {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+        // The link has to come back to this app. On web that is wherever it is
+        // hosted; on a native build there is no URL to return to, so Supabase
+        // falls back to the project's configured Site URL.
+        const redirectTo =
+          typeof window !== 'undefined' && window.location ? window.location.origin : undefined;
+
+        const { error } = await supabase.auth.resetPasswordForEmail(
+          email.trim().toLowerCase(),
+          redirectTo ? { redirectTo } : undefined,
+        );
         if (error) throw error;
+      },
+
+      async updatePassword(password) {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        setPasswordRecovery(false);
+
+        // Strip the recovery tokens out of the address bar so a refresh — or a
+        // shared link — does not drop the next person back into this flow.
+        if (typeof window !== 'undefined' && window.history?.replaceState) {
+          window.history.replaceState(null, '', window.location.pathname);
+        }
       },
 
       async reloadProfile() {
         setProfile(await getMyProfile());
       },
     }),
-    [session, profile, loading],
+    [session, profile, loading, passwordRecovery],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
