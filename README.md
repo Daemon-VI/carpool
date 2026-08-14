@@ -24,15 +24,24 @@ browsers have no share sheet.
 npm start     # then scan the QR with Expo Go
 ```
 
-**Expo Go must be up to date.** This project is on Expo SDK 57, and Expo Go
-supports only the current SDK — an older copy fails with *"Project is
-incompatible with this version of Expo Go"* and `Incompatible SDK version`.
-Update it from the [Play Store](https://play.google.com/store/apps/details?id=host.exp.exponent)
-or [App Store](https://apps.apple.com/app/expo-go/id982107779) and rescan.
+> **The project is pinned to Expo SDK 54 deliberately — do not bump it casually.**
+>
+> Expo Go (client 2.25.x, the current store release) ships support for **SDK 54
+> only**. SDK 55, 56 and 57 exist on npm but have *no* Expo Go build at all —
+> Expo expects development builds for those. On a newer SDK, Expo Go fails with
+> *"Project is incompatible with this version of Expo Go"* and
+> `Incompatible SDK version`, and no amount of updating Expo Go fixes it.
+>
+> Before any SDK upgrade, check what Expo Go actually supports:
+> ```bash
+> curl -s https://api.expo.dev/v2/versions/latest | grep -o '"expoGoSdkVersion":"[^"]*"'
+> ```
+> If you want a newer SDK, you must move to a development build (below) at the
+> same time.
 
-Note that Expo Go also needs the `npm start` server running on your computer,
-with the phone on the same Wi-Fi. That is fine for development and useless for
-daily use — for that, build the app properly:
+Expo Go also needs the `npm start` server running on your computer, with the
+phone on the same Wi-Fi. That is fine for development and useless for daily
+use — for that, build the app properly:
 
 ### As a real installable app — for the pool to actually use
 

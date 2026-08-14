@@ -49,6 +49,15 @@ Expo Go is fine for a handful of colleagues. If the pool grows or you want it on
 a home screen properly, EAS Build produces real `.ipa` / `.apk` artifacts;
 TestFlight and Play internal testing distribute them without a public listing.
 
+Expo Go also needs a computer running `npm start` on the same Wi-Fi, so it is
+development-only in practice. A `preview` EAS build is what the pool should
+actually install for a month of daily logging — `eas.json` is already set up
+for it.
+
+Moving off Expo Go is also what unlocks a newer SDK: the project sits on SDK 54
+solely because that is the newest Expo Go supports (see `docs/PROJECT_STATE.md`).
+Do both in the same change, never the SDK bump alone.
+
 ## Deliberately not planned
 
 - **Live GPS distance tracking.** The route is the same every day. A number

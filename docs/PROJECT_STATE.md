@@ -7,7 +7,7 @@
 | Area | State | How it was checked |
 |---|---|---|
 | Billing engine (`src/billing`) | Complete | 26 tests, all passing (`npm test`) |
-| App screens | Complete — 5 screens | Bundles for Android (847), iOS (850) and web (487 modules) |
+| App screens | Complete — 5 screens | Bundles for Android (845), iOS (847) and web (482 modules) on SDK 54 |
 | On-device persistence | Complete | Typechecks; not yet exercised on a physical device |
 | Web preview | Works | Static export served and returns 200 |
 | Supabase schema | Written, **not applied** | Never run against a live Postgres |
@@ -24,10 +24,18 @@ correctly. `npm run web` is the quickest way to close most of that gap.
 
 ## Known platform notes
 
-- **Expo SDK 57**, and Expo Go supports only the current SDK. An outdated Expo
-  Go fails with *"Project is incompatible with this version of Expo Go"*.
-  Updating Expo Go is the fix; pinning the project to an older SDK would break
-  again on the next Expo Go update.
+- **Pinned to Expo SDK 54, on purpose.** The current Expo Go store client
+  (2.25.1) supports SDK 54 and nothing newer — SDK 55–57 have no Expo Go release
+  at all, since Expo now expects development builds for them. The project was
+  built on SDK 57 first and had to be moved back; `expo config` should report
+  `sdkVersion: '54.0.0'`.
+
+  Authoritative check before any SDK bump — `expoGoSdkVersion` is the field
+  that matters, not the npm `latest` tag:
+  ```bash
+  curl -s https://api.expo.dev/v2/versions/latest | grep -o '"expoGoSdkVersion":"[^"]*"'
+  ```
+  Going past it requires switching to a development build at the same time.
 - **Expo Go is for development only** — it needs the Metro server running on a
   computer and the phone on the same Wi-Fi. Daily use by the pool needs an EAS
   build; `eas.json` is configured with a `preview` profile that emits an APK.
