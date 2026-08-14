@@ -66,28 +66,67 @@ paused project means a dead app until someone clicks restore in the dashboard.
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` as repository secrets to arm it. The Pro
 plan removes the risk outright.
 
-### 6a. Ship it as a web app (recommended)
+### 6a. Ship it as a web app on Render (recommended)
 
-The same codebase runs in a browser, and for a pool this size that is the
-easiest thing to operate: no install, no store review, no Apple Developer
-account, nothing running on your laptop.
+The same codebase runs in a browser, and for a pool this size it is the easiest
+thing to operate: no install, no store review, no Apple Developer account, and
+nothing running on your laptop. With Render building it, the whole system lives
+in the cloud — Render serves the front end, Supabase holds the data, and your
+machine is only for development.
+
+**1. Put the repo on GitHub.** Render deploys from Git; there is no
+upload-a-folder option.
 
 ```bash
-npm run build:web        # static site into dist/
-npm run preview:web      # check it at http://localhost:4173 first
+gh repo create carpool --private --source=. --push   # if you have the gh CLI
 ```
 
-Then deploy `dist/` to any static host — all free, all always-on:
+or create an empty repo at github.com/new and then:
 
 ```bash
+git remote add origin https://github.com/<you>/carpool.git
+git push -u origin master
+```
+
+**2. Render → New → Blueprint → pick the repo.** It reads `render.yaml` and
+needs nothing else: build command, publish directory, Node version, Supabase
+credentials, caching and the single-page rewrite are all in there.
+
+First build takes a few minutes; later ones are faster. Every push to `master`
+redeploys automatically.
+
+**Why a static site and not a web service:** Render's free *web services* spin
+down after inactivity and take ~50 seconds to wake. For an app someone opens for
+ten seconds in a car park that is the difference between useful and abandoned.
+Static sites are CDN-served, never sleep, and are free. There is no server of
+ours at all — the browser talks straight to Supabase, protected by row level
+security.
+
+**3. Set the Site URL in Supabase.** Authentication → URL Configuration → your
+`https://carpool-xxxx.onrender.com` address. Password reset links point there;
+without it they go nowhere.
+
+Verified locally by building exactly the way Render does — `npm ci` from the
+lockfile with no `.env` present and credentials supplied only as environment
+variables — which is the setup that would otherwise silently ship an app with
+no backend.
+
+#### Other hosts
+
+`public/vercel.json` and `public/_redirects` are copied into the build too, so
+the same output deploys unchanged to Vercel, Netlify or Cloudflare Pages:
+
+```bash
+npm run build:web
 npx vercel deploy dist --prod          # or
 npx netlify deploy --dir=dist --prod   # or drag dist/ onto app.netlify.com/drop
 ```
 
-`public/vercel.json` and `public/_redirects` are copied into the build, so the
-single-page fallback works on Vercel, Netlify and Cloudflare Pages without extra
-setup. Without it, refreshing on any screen but the home screen 404s — React
-Navigation puts real paths in the address bar but only `index.html` exists.
+To check it before deploying anywhere:
+
+```bash
+npm run build:web && npm run preview:web   # http://localhost:4173
+```
 
 **It installs like an app.** The build ships a web manifest and the iOS meta
 tags, so *Add to Home Screen* on either phone gives a full-screen icon with no

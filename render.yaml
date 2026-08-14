@@ -1,0 +1,70 @@
+# Render Blueprint — deploys the whole front end as a static site.
+#
+# A static site, not a web service, on purpose: Render's free *web services*
+# spin down after inactivity and take ~50s to wake, which for an app someone
+# opens for ten seconds in a car park is the difference between useful and
+# abandoned. Static sites are served from a CDN, never sleep, and are free.
+#
+# There is no server here at all. The build produces plain files; everything
+# dynamic goes straight from the browser to Supabase, protected by row level
+# security rather than by a backend of ours.
+#
+# To deploy: push this repo to GitHub, then Render → New → Blueprint → pick the
+# repo. Render reads this file and does the rest.
+
+services:
+  - type: web
+    name: carpool
+    runtime: static
+    plan: free
+
+    # npm ci, not npm install: it installs exactly what package-lock.json
+    # pins, so a deploy months from now builds the same tree as today.
+    buildCommand: npm ci && npx expo export --platform web --output-dir dist
+    staticPublishPath: ./dist
+
+    # Previews on every pull request are not worth the build minutes here.
+    pullRequestPreviewsEnabled: false
+
+    envVars:
+      # Expo needs a modern Node; Render's default lags.
+      - key: NODE_VERSION
+        value: "22"
+
+      # Inlined into the bundle at build time. Safe to commit: EXPO_PUBLIC_*
+      # values end up readable inside every build anyway, which is exactly why
+      # the anon key grants nothing on its own and every table sits behind row
+      # level security. The service_role key must never appear here.
+      - key: EXPO_PUBLIC_SUPABASE_URL
+        value: https://korybtsuxcdksvqppqbq.supabase.co
+      - key: EXPO_PUBLIC_SUPABASE_ANON_KEY
+        value: sb_publishable_1dvNgmBD68j0himr3iwQeg_jpt3HEBp
+
+    # Single-page fallback. Real files are matched first, so the bundle and
+    # icons still serve normally; anything else gets index.html instead of a
+    # 404. If Render rejects these keys on validation, the identical rule is two
+    # fields under Redirects/Rewrites in the dashboard — Source /* , Destination
+    # /index.html , Action Rewrite.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+    headers:
+      # Bundle filenames contain a content hash, so they can be cached forever.
+      - path: /_expo/static/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      # The entry point must not be cached, or a deploy never reaches anyone.
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
+      - path: /manifest.webmanifest
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

@@ -16,6 +16,7 @@
 | Admin editing any pool's trips | Complete | Both suites, including the negative case |
 | App screens (8) | Complete | Bundles for Android (911), iOS (912), web (550 modules) |
 | Installable web app (PWA) | Complete | Built and served locally; manifest, icons and iOS meta verified |
+| Render deployment blueprint | Written | Build reproduced locally the way Render runs it (`npm ci`, no `.env`, env vars only); **never deployed** |
 | Password recovery screen | Complete | Typechecks and bundles; **not tested against a real inbox** |
 | Keep-alive for Supabase pausing | Written | **Never run — needs a deployed project** |
 
@@ -56,7 +57,15 @@ Specifically unproven:
 - **Email confirmation.** If the Supabase project has confirmations enabled,
   signup will not sign the user straight in. The screen says so, but the flow
   has only been tested with confirmations off (the local default).
-- The keep-alive workflow has never fired.
+- The keep-alive workflow has never fired. It needs the repo on GitHub, which
+  deploying to Render requires anyway.
+- **`render.yaml` has never been validated by Render.** The service, build and
+  env fields follow the documented blueprint spec, but the `routes` and
+  `headers` examples are collapsed in Render's docs and could not be read. If
+  the blueprint is rejected on those keys, the same single-page rule is two
+  fields in the dashboard: Redirects/Rewrites → Source `/*`, Destination
+  `/index.html`, Action `Rewrite`. Nothing else depends on them, and the app
+  works without the rewrite — only refreshing a deep link would 404.
 - Realtime is not used: a second phone sees new trips on refresh, foreground, or
   pull-to-refresh, not instantly.
 
