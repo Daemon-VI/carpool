@@ -1,21 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { buildMonthlyBill, formatMoney, type Trip } from '../billing';
+import { buildMonthlyBill, formatMoney, type Leg, type Trip } from '../billing';
 import * as api from '../data/api';
 import { friendlyError } from '../data/supabase';
-import { addMonths, currentPeriod, formatPeriodLabel } from '../lib/date';
+import { addMonths, currentPeriod, formatDayLabel, formatPeriodLabel } from '../lib/date';
+import { useCarpool } from '../store/CarpoolProvider';
 import { Body, Button, Card, Divider, EmptyState, Row, Screen, SectionTitle, Title } from '../ui/components';
 import { radius, spacing, usePalette } from '../ui/theme';
 import type { ScreenProps } from '../navigation/types';
 
 /**
  * Platform-admin oversight: every pool in the deployment, and the money inside
- * any one of them. Read-only by design — the admin audits, they do not quietly
- * rewrite someone else's month.
+ * any one of them.
+ *
+ * Editing works by switching the whole app into the chosen pool rather than
+ * duplicating a trip editor here. The normal screens already handle logging,
+ * correcting and deleting, and the database grants a platform admin the same
+ * rights in any pool — so a second code path would be more surface area for no
+ * extra capability. `SyncBanner` shows a standing warning while you are inside
+ * someone else's pool.
  */
-export default function AdminScreen(_props: ScreenProps<'Admin'>) {
+export default function AdminScreen({ navigation }: ScreenProps<'Admin'>) {
   const p = usePalette();
+  const { selectGroup } = useCarpool();
 
   const [rows, setRows] = useState<api.AdminGroupRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +78,18 @@ export default function AdminScreen(_props: ScreenProps<'Admin'>) {
 
   const nameOf = (id: string) => detail?.members.find((m) => m.id === id)?.name ?? 'Former member';
 
+  /** Point the whole app at this pool, with the admin's write rights. */
+  async function manage(groupId: string) {
+    await selectGroup(groupId);
+    navigation.navigate('Today');
+  }
+
+  /** Same, but land straight on the trip being corrected. */
+  async function editTrip(groupId: string, tripDate: string, leg: Leg) {
+    await selectGroup(groupId);
+    navigation.navigate('LogTrip', { date: tripDate, leg });
+  }
+
   if (rows === null) {
     return (
       <Screen>
@@ -88,6 +108,11 @@ export default function AdminScreen(_props: ScreenProps<'Admin'>) {
           <Body muted>
             {selected.memberCount} people · {selected.tripCount} trips
             {selected.lastTrip ? ` · last on ${selected.lastTrip}` : ''}
+          </Body>
+          <Button label="Manage this pool" onPress={() => manage(selected.groupId)} />
+          <Body muted>
+            Switches the app into this pool so you can add, correct or delete its trips using the
+            normal screens. A warning stays on screen until you leave.
           </Body>
           <Button label="Back to all pools" kind="secondary" onPress={() => setSelected(null)} />
         </Card>
@@ -150,6 +175,35 @@ export default function AdminScreen(_props: ScreenProps<'Admin'>) {
                 ))
               )}
             </Card>
+
+            <SectionTitle hint="Tap one to correct or delete it.">Trips this month</SectionTitle>
+            {bill.breakdowns
+              .slice()
+              .sort((a, b) => a.date.localeCompare(b.date) || a.leg.localeCompare(b.leg))
+              .map((b) => (
+                <Pressable key={b.tripId} onPress={() => editTrip(selected.groupId, b.date, b.leg)}>
+                  <Card>
+                    <Row
+                      left={`${formatDayLabel(b.date)} · ${b.leg}`}
+                      right={formatMoney(b.totalCost, bill.currency)}
+                      emphasis
+                    />
+                    <Body muted>
+                      {nameOf(b.driverId)} drove {b.distanceKm} km
+                      {b.billable ? ` · split ${b.occupantIds.length} ways` : ' · not charged'}
+                    </Body>
+                    <Body muted style={{ color: p.accent }}>
+                      Tap to edit or delete
+                    </Body>
+                  </Card>
+                </Pressable>
+              ))}
+
+            <Button
+              label="Add a trip to this pool"
+              kind="secondary"
+              onPress={() => manage(selected.groupId)}
+            />
           </>
         )}
       </Screen>

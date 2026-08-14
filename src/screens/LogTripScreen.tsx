@@ -33,14 +33,19 @@ export default function LogTripScreen({ route, navigation }: ScreenProps<'LogTri
 
   const existing = trips.find((t) => t.date === date && t.leg === leg);
 
-  const [driverId, setDriverId] = useState(
-    existing?.driverId ?? currentUserId ?? members[0]?.id ?? '',
-  );
+  // Default the driver to you — unless you are not in this pool at all, which
+  // is the case for a platform admin fixing someone else's month. Defaulting to
+  // them there would log a trip driven by a non-member and quietly corrupt the
+  // bill.
+  const iAmInThisPool = members.some((m) => m.id === currentUserId);
+  const defaultDriver = (iAmInThisPool ? currentUserId : members[0]?.id) ?? '';
+
+  const [driverId, setDriverId] = useState(existing?.driverId ?? defaultDriver);
   const [riderIds, setRiderIds] = useState<string[]>(
     existing?.riderIds ??
       // Assume a full car: it is faster to untick the one person who took the
       // bus than to tick the four who did not.
-      members.filter((m) => m.id !== (currentUserId ?? members[0]?.id)).map((m) => m.id),
+      members.filter((m) => m.id !== defaultDriver).map((m) => m.id),
   );
   const [distance, setDistance] = useState(String(existing?.distanceKm ?? group.defaultDistanceKm));
   const [mileage, setMileage] = useState(String(existing?.mileageKmPerL ?? group.defaultMileageKmPerL));

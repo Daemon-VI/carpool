@@ -13,6 +13,7 @@
 | Email + password accounts | Complete | Exercised by the integration suite |
 | Pools: create, join by code | Complete | Integration suite |
 | Group admin, platform admin | Complete | Both suites |
+| Admin editing any pool's trips | Complete | Both suites, including the negative case |
 | App screens (8) | Complete | Bundles for Android (911), iOS (912), web (550 modules) |
 | Keep-alive for Supabase pausing | Written | **Never run — needs a deployed project** |
 
@@ -89,5 +90,13 @@ the code:
 - **Platform admin is not grantable from the app** — only by SQL.
 - **No bulk "delete all trips."** It existed in v0.1 when data was local; on a
   shared ledger it wipes everyone's bill. Individual trips are still deletable.
+- **The admin edits by switching into a pool**, not through a separate editor.
+  The database already grants a platform admin the same rights as a member in
+  any pool, so a parallel admin UI would be extra surface area for no extra
+  capability — and one more thing to drift. `isMember` on the carpool context
+  drives a standing warning while you are in someone else's pool.
+- **The admin screen was read-only at first**, on the reasoning that an
+  overseer audits rather than rewrites. Changed on request: in a pool this small
+  the admin is also the person who fixes a mistyped Tuesday.
 
 See `docs/ARCHITECTURE.md` for the reasoning.

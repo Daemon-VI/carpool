@@ -122,14 +122,30 @@ A month of that becomes "Bhavya → Asha ₹410", ready to paste into the group 
 
 | | Member | Group admin | Platform admin |
 |---|---|---|---|
-| Log and edit trips | ✅ | ✅ | — |
-| See the pool's bill | ✅ | ✅ | ✅ |
-| Change rates and splitting rules | — | ✅ | — |
-| Add/remove people, promote admins | — | ✅ | — |
+| Add, edit and delete trips | ✅ own pool | ✅ own pool | ✅ **any pool** |
+| See the pool's bill | ✅ | ✅ | ✅ any pool |
+| Change rates and splitting rules | — | ✅ | ✅ |
+| Add/remove people, promote admins | — | ✅ | ✅ |
 | See **every** pool and its money | — | — | ✅ |
 
 Anyone in the pool can log a drive — whoever has a free hand records it, not
 necessarily the person who drove.
+
+### Fixing another pool as platform admin
+
+**Admin → pick a pool → Manage this pool.** That points the whole app at it, so
+you add, correct and delete trips with the same screens you use for your own —
+there is no separate admin editor to learn or to drift out of sync.
+
+A standing warning stays on screen the entire time you are inside a pool you do
+not belong to, because every screen otherwise looks exactly like your own and
+deleting the wrong month is an easy silent mistake. Tapping a trip in the admin
+month view jumps straight to it.
+
+The rights come from the database, not the UI: `is_group_member()` returns true
+for a platform admin, so the same policies that let a member edit their pool let
+an admin edit any. Both the permission and its negative — that an outsider still
+cannot — are asserted in `supabase/tests/rls.sql` and `scripts/integration.ts`.
 
 ## Checks
 

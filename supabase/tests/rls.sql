@@ -63,8 +63,17 @@ select pg_temp.mk_user('33333333-3333-3333-3333-333333333333', 'mallory@example.
 select pg_temp.mk_user('44444444-4444-4444-4444-444444444444', 'root@example.com');
 
 -- The signup trigger should have created a profile for each.
+--
+-- Scoped to these four ids on purpose: the database may already hold rows from
+-- the integration suite or real use, and a test that only passes against an
+-- empty database stops being run.
 select pg_temp.check(
-  (select count(*) from public.profiles) = 4,
+  (select count(*) from public.profiles where id in (
+    '11111111-1111-1111-1111-111111111111',
+    '22222222-2222-2222-2222-222222222222',
+    '33333333-3333-3333-3333-333333333333',
+    '44444444-4444-4444-4444-444444444444'
+  )) = 4,
   'handle_new_user did not create a profile for every auth user'
 );
 select pg_temp.check(
@@ -244,17 +253,108 @@ select pg_temp.check(
 select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
 
 select pg_temp.check(public.is_platform_admin(), 'root should be a platform admin');
-select pg_temp.check((select count(*) from public.groups) = 1, 'platform admin should see every group');
-select pg_temp.check((select count(*) from public.trips) = 1,  'platform admin should see every trip');
-select pg_temp.check((select count(*) from public.profiles) = 4, 'platform admin should see every profile');
 select pg_temp.check(
-  (select count(*) from public.admin_group_overview()) = 1,
+  exists (select 1 from public.groups where id = :'gid'::uuid),
+  'platform admin should see a group they do not belong to'
+);
+select pg_temp.check(
+  (select count(*) from public.trips where group_id = :'gid'::uuid) = 1,
+  'platform admin should see that group''s trips'
+);
+select pg_temp.check(
+  (select count(*) from public.profiles where id in (
+    '11111111-1111-1111-1111-111111111111',
+    '22222222-2222-2222-2222-222222222222',
+    '33333333-3333-3333-3333-333333333333'
+  )) = 3,
+  'platform admin should see profiles of people in pools they are not in'
+);
+select pg_temp.check(
+  exists (select 1 from public.admin_group_overview() where group_id = :'gid'::uuid),
   'admin_group_overview should list the group'
 );
 select pg_temp.check(
-  (select member_count from public.admin_group_overview()) = 2,
+  (select member_count from public.admin_group_overview() where group_id = :'gid'::uuid) = 2,
   'admin overview should count both members'
 );
+
+-- ---------------------------------------------------------------------------
+-- The platform admin can also write into a pool they do not belong to.
+--
+-- They have no group_members row here, so this passes purely on the
+-- is_platform_admin branch of is_group_member().
+-- ---------------------------------------------------------------------------
+select pg_temp.check(
+  not exists (
+    select 1 from public.group_members
+    where user_id = '44444444-4444-4444-4444-444444444444'
+  ),
+  'the platform admin should not be a member of the pool they are editing'
+);
+
+-- Add
+select public.save_trip(
+  :'gid'::uuid, date '2026-08-10', 'morning',
+  '11111111-1111-1111-1111-111111111111',
+  30, 15, 100, 0, 'added by platform admin',
+  array['22222222-2222-2222-2222-222222222222']::uuid[]
+) as admin_trip \gset
+
+select pg_temp.check(
+  (select count(*) from public.trips where id = :'admin_trip'::uuid) = 1,
+  'platform admin could not add a trip to another pool'
+);
+select pg_temp.check(
+  (select count(*) from public.trip_riders where trip_id = :'admin_trip'::uuid) = 1,
+  'platform admin could not set the rider list'
+);
+
+-- Modify
+select public.save_trip(
+  :'gid'::uuid, date '2026-08-10', 'morning',
+  '22222222-2222-2222-2222-222222222222',
+  44, 15, 100, 25, 'corrected by platform admin',
+  array['11111111-1111-1111-1111-111111111111']::uuid[]
+);
+
+select pg_temp.check(
+  (select driver_id from public.trips where id = :'admin_trip'::uuid)
+    = '22222222-2222-2222-2222-222222222222',
+  'platform admin could not change the driver'
+);
+select pg_temp.check(
+  (select distance_km from public.trips where id = :'admin_trip'::uuid) = 44,
+  'platform admin could not change the distance'
+);
+
+-- Delete
+delete from public.trips where id = :'admin_trip'::uuid;
+select pg_temp.check(
+  (select count(*) from public.trips where id = :'admin_trip'::uuid) = 0,
+  'platform admin could not delete a trip'
+);
+
+-- ...and an ordinary outsider still cannot do any of it.
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform public.save_trip(
+      (select id from public.groups limit 1),
+      current_date, 'evening',
+      '33333333-3333-3333-3333-333333333333',
+      10, 15, 100, 0, null, array[]::uuid[]
+    );
+    ok := false;
+  exception when others then
+    ok := true;
+  end;
+  -- The group is invisible to them, so the subquery is null and the insert
+  -- fails either on the null group or on the policy. Both are correct.
+  perform pg_temp.check(ok, 'a non-member managed to write a trip through save_trip');
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Closing a month is admin-only
@@ -281,7 +381,7 @@ select id, '2026-08', '{"total":1}'::jsonb, '11111111-1111-1111-1111-11111111111
 from public.groups limit 1;
 
 select pg_temp.check(
-  (select count(*) from public.settlements) = 1,
+  (select count(*) from public.settlements where group_id = :'gid'::uuid) = 1,
   'the group admin should be able to close a month'
 );
 

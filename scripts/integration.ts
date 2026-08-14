@@ -215,6 +215,73 @@ async function main() {
   const notAdmin = await mallory.rpc(RPC.adminGroupOverview);
   check((notAdmin.data ?? []).length === 0, 'a normal user sees nothing in the admin overview');
 
+  console.log('\nintegration: the admin can add, correct and delete trips in that pool');
+
+  // Root has no group_members row here, so every one of these passes purely on
+  // the is_platform_admin branch of is_group_member().
+  const added = await root.rpc(
+    RPC.saveTrip,
+    RPC_ARGS.saveTrip({
+      groupId,
+      date: '2026-08-11',
+      leg: 'evening',
+      driverId: ashaId,
+      distanceKm: 30,
+      mileageKmPerL: 15,
+      fuelPricePerL: 100,
+      riderIds: [bhavyaId],
+    }),
+  );
+  check(!added.error, `admin can add a trip (${added.error?.message ?? 'ok'})`);
+  const adminTripId = added.data as unknown as string;
+
+  const corrected = await root.rpc(
+    RPC.saveTrip,
+    RPC_ARGS.saveTrip({
+      groupId,
+      date: '2026-08-11',
+      leg: 'evening',
+      driverId: bhavyaId,
+      distanceKm: 42,
+      mileageKmPerL: 15,
+      fuelPricePerL: 100,
+      extras: 15,
+      notes: 'corrected by admin',
+      riderIds: [ashaId],
+    }),
+  );
+  check(!corrected.error, `admin can correct a trip (${corrected.error?.message ?? 'ok'})`);
+  check(corrected.data === adminTripId, 'correcting edits the same row rather than duplicating');
+
+  const after = await root.from('trips').select(SELECT.trips).eq('id', adminTripId).single();
+  check(Number((after.data as any)?.distance_km) === 42, 'the correction persisted');
+  check((after.data as any)?.driver_id === bhavyaId, 'the driver change persisted');
+
+  // The pool's own members must see the admin's correction as theirs.
+  const asSeenByMember = await asha.from('trips').select(SELECT.trips).eq('id', adminTripId).single();
+  check(!asSeenByMember.error, 'members can see the trip the admin added');
+
+  const removed = await root.from('trips').delete().eq('id', adminTripId);
+  check(!removed.error, `admin can delete a trip (${removed.error?.message ?? 'ok'})`);
+  const gone = await root.from('trips').select('id').eq('id', adminTripId);
+  check((gone.data ?? []).length === 0, 'the deleted trip is gone');
+
+  // And an outsider still cannot, which is the half that matters.
+  const outsiderWrite = await mallory.rpc(
+    RPC.saveTrip,
+    RPC_ARGS.saveTrip({
+      groupId,
+      date: '2026-08-12',
+      leg: 'morning',
+      driverId: ashaId,
+      distanceKm: 10,
+      mileageKmPerL: 15,
+      fuelPricePerL: 100,
+      riderIds: [],
+    }),
+  );
+  check(!!outsiderWrite.error, 'an outsider still cannot write into the pool');
+
   console.log(`\n${passed} integration checks passed.\n`);
 }
 

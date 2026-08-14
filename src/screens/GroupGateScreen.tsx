@@ -23,11 +23,20 @@ export default function GroupGateScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [existing, setExisting] = useState<api.GroupSummary[]>([]);
+  const [allPools, setAllPools] = useState<api.AdminGroupRow[]>([]);
 
   // The account may already be in a pool joined from another device.
   useEffect(() => {
     api.listMyGroups().then(setExisting).catch(() => setExisting([]));
   }, []);
+
+  // A platform admin may belong to no pool at all — an ops-only account. Without
+  // this they would be stranded on this screen with no route to the pools they
+  // are supposed to be overseeing.
+  useEffect(() => {
+    if (!profile?.isPlatformAdmin) return;
+    api.adminGroupOverview().then(setAllPools).catch(() => setAllPools([]));
+  }, [profile?.isPlatformAdmin]);
 
   async function create() {
     setBusy(true);
@@ -112,6 +121,34 @@ export default function GroupGateScreen() {
           <Button label={busy ? 'Joining…' : 'Join'} onPress={join} disabled={code.trim().length < 4 || busy} />
           <LinkButton label="Back" onPress={() => { setMode('choose'); setError(null); }} />
         </Card>
+      ) : null}
+
+      {profile?.isPlatformAdmin && allPools.length > 0 ? (
+        <>
+          <SectionTitle hint="You are a platform admin. Opening one lets you correct its trips.">
+            Every pool
+          </SectionTitle>
+          <Card>
+            {allPools.map((g, i) => {
+              const alreadyMine = existing.some((e) => e.id === g.groupId);
+              return (
+                <View key={g.groupId} style={{ gap: spacing.sm }}>
+                  {i > 0 ? <Divider /> : null}
+                  <Row
+                    left={g.groupName}
+                    right={`${g.memberCount} people · ${g.tripCount} trips`}
+                    emphasis
+                  />
+                  <Button
+                    label={alreadyMine ? `Open ${g.groupName}` : `Manage ${g.groupName}`}
+                    kind="secondary"
+                    onPress={() => selectGroup(g.groupId)}
+                  />
+                </View>
+              );
+            })}
+          </Card>
+        </>
       ) : null}
 
       <Card>

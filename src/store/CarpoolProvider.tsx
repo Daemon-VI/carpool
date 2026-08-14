@@ -51,6 +51,12 @@ interface CarpoolValue {
   data: GroupData;
   currentUserId: string | null;
   isGroupAdmin: boolean;
+  /**
+   * False when a platform admin is working inside a pool they do not belong to.
+   * Worth surfacing: every screen otherwise looks exactly like your own pool,
+   * and editing the wrong month is an easy mistake to make silently.
+   */
+  isMember: boolean;
 
   /** False until the cache has been read — render a spinner, not an empty state. */
   ready: boolean;
@@ -448,6 +454,7 @@ export function CarpoolProvider({ children }: { children: ReactNode }) {
       data,
       currentUserId: userId,
       isGroupAdmin: me?.role === 'admin' || !!profile?.isPlatformAdmin,
+      isMember: !!me,
       ready,
       syncing,
       offline,
