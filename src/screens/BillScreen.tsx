@@ -5,6 +5,7 @@ import { buildMonthlyBill, formatMoney } from '../billing';
 import { addMonths, currentPeriod, formatDayLabel, formatPeriodLabel } from '../lib/date';
 import { shareText } from '../lib/share';
 import { billToText } from '../lib/summary';
+import { SyncBanner } from '../ui/SyncBanner';
 import { useCarpool } from '../store/CarpoolProvider';
 import {
   Body,
@@ -22,11 +23,11 @@ import type { ScreenProps } from '../navigation/types';
 
 export default function BillScreen(_props: ScreenProps<'Bill'>) {
   const p = usePalette();
-  const { state, memberName } = useCarpool();
+  const { data, currentUserId, memberName } = useCarpool();
   const [period, setPeriod] = useState(currentPeriod());
   const [showTrips, setShowTrips] = useState(false);
 
-  const { group, members, trips, currentUserId } = state;
+  const { group, members, trips } = data;
   const currency = group.policy.currency;
 
   const bill = useMemo(
@@ -47,6 +48,7 @@ export default function BillScreen(_props: ScreenProps<'Bill'>) {
 
   return (
     <Screen>
+      <SyncBanner />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <Step label="‹" onPress={() => setPeriod(addMonths(period, -1))} />
         <Title style={{ flex: 1, textAlign: 'center', fontSize: 17 }}>{formatPeriodLabel(period)}</Title>

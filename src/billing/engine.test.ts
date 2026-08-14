@@ -70,8 +70,22 @@ describe('priceTrip', () => {
   it('exempts the driver when the policy says passengers-only', () => {
     const b = priceTrip(trip({ id: 't1' }), policy({ driverPaysShare: false }));
     assert.deepEqual(b.occupantIds, ['bhavya', 'chetan', 'divya']);
-    assert.deepEqual(b.shares, [93.34, 93.33, 93.33]);
-    assert.equal(b.shares.reduce((a, c) => a + c, 0).toFixed(2), '280.00');
+
+    // ₹280 over three is 9333.33 paise, so one person absorbs the extra paisa.
+    // Which one depends on the date/leg seed and is not worth pinning down —
+    // what matters is that the parts are within a paisa and sum exactly.
+    const minor = b.shares.map(toMinor);
+    assert.equal(minor.reduce((a, c) => a + c, 0), toMinor(280));
+    assert.deepEqual(minor.slice().sort(), [9333, 9333, 9334]);
+  });
+
+  it('splits identically whether or not the trip has a server id yet', () => {
+    // A trip logged offline carries a provisional id until it syncs. The split
+    // must not change when the real id arrives, or a share visibly shifts by a
+    // paisa after sync.
+    const offline = priceTrip(trip({ id: 'local:pending' }), DEFAULT_POLICY);
+    const synced = priceTrip(trip({ id: '8f14e45f-ea1c-4f2b-9d3a-000000000001' }), DEFAULT_POLICY);
+    assert.deepEqual(offline.shares, synced.shares);
   });
 
   it('applies the wear multiplier to fuel but not to extras', () => {

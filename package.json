@@ -3,13 +3,15 @@
   "description": "Shared-commute carpool logging and monthly fuel-cost settlement",
   "license": "UNLICENSED",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "index.ts",
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/netinfo": "11.4.1",
     "@react-navigation/native": "^7.3.16",
     "@react-navigation/native-stack": "^7.18.8",
+    "@supabase/supabase-js": "^2.112.3",
     "expo": "~54.0.36",
     "expo-status-bar": "~3.0.9",
     "react": "19.1.0",
@@ -17,6 +19,7 @@
     "react-native": "0.81.5",
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
+    "react-native-url-polyfill": "^4.0.0",
     "react-native-web": "^0.21.2"
   },
   "devDependencies": {
@@ -30,8 +33,13 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --import tsx --test src/billing/*.test.ts",
+    "test": "node --import tsx --test \"src/billing/*.test.ts\" \"src/store/*.test.ts\"",
+    "test:db": "node scripts/run-rls-tests.mjs",
+    "test:integration": "tsx scripts/integration.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "sample-bill": "tsx scripts/sample-bill.ts"
+    "sample-bill": "tsx scripts/sample-bill.ts",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "db:stop": "supabase stop"
   }
 }

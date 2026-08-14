@@ -31,7 +31,11 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+# The template only ignored `.env*.local`, which would have committed the real
+# `.env` holding the Supabase keys. `.env.example` stays tracked on purpose.
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo

@@ -82,7 +82,76 @@ anything incremental. The guards that matter:
   version does not come back `undefined` on an existing install.
 - Unreadable saved data logs and falls back to defaults rather than crashing.
 
-## Multi-device sync (designed, not built)
+## Auth and roles
+
+Email and password via Supabase Auth. A trigger on `auth.users` creates the
+matching `profiles` row, because a signed-in account with no profile would join
+as nothing and silently vanish from every roster query.
+
+Three levels, enforced in the database rather than the UI:
+
+- **member** — log and edit trips, see the bill.
+- **group admin** — plus rates, splitting rules and the roster.
+- **platform admin** — read every pool in the deployment.
+
+Platform admin is a column on `profiles` that the app cannot write: the
+`profiles_update` policy pins `is_platform_admin` to its current value, so a
+user cannot PATCH their own row into super-user. Granting it is a manual SQL
+statement.
+
+## Offline writes
+
+Trips get logged in basement car parks. Writes are applied locally, appended to
+a queue persisted in AsyncStorage, and drained the next time a request succeeds.
+
+The queue is keyed by *what the operation targets* — `trip:2026-08-03:morning`,
+not a row id. Four edits to Monday morning collapse into one write, and a delete
+replaces a pending save for the same leg instead of racing it. This mirrors the
+server, which upserts on `(group_id, trip_date, leg)`, so the two agree on what
+"the same trip" means.
+
+`acknowledge()` compares target *and* timestamp, so an edit made while a request
+is in flight is not dropped when that request returns.
+
+A network failure stops the drain and leaves the rest queued. A *rejected* write
+— bad permissions, deleted group — is dropped with a message rather than retried
+forever, because one poisoned operation at the head of the queue would block
+every write behind it.
+
+The queue is capped. Past a couple of hundred operations it is a symptom, not a
+backlog.
+
+## Two database bugs worth remembering
+
+Both were found by running the tests against real Postgres, and neither is
+visible by reading the SQL:
+
+**Row level security is not access control on its own.** RLS decides which rows
+a role may see; SQL `GRANT` decides whether it may touch the table at all.
+Policies without grants produce "permission denied for table groups" on every
+request. The same gap later appeared for `service_role` — bypassing RLS does not
+imply having grants.
+
+**`INSERT ... RETURNING` evaluates the SELECT policy too.** `create_group`
+returns the new id, so `groups_select` ran — and asked whether the caller was a
+member of a group whose membership row had not been written yet. It failed
+citing the insert policy, which was entirely correct. The fix is `SECURITY
+DEFINER`, safe here because nothing in the function is caller-controlled except
+the name.
+
+## Why the tests are split the way they are
+
+- `src/**/*.test.ts` — pure logic. Money splitting and the offline queue, in
+  plain Node, no device or network.
+- `supabase/tests/rls.sql` — the security model, against real Postgres. Asserts
+  what an outsider *cannot* see, which is the half that never shows up in
+  ordinary use until it is too late.
+- `scripts/integration.ts` — the client contract, against real Postgres. The
+  PostgREST embed strings and RPC parameter names compile perfectly and fail
+  only at runtime, so they are shared from `src/data/queries.ts` and exercised
+  for real rather than reasoned about.
+
+## Multi-device sync
 
 `supabase/schema.sql` is the shared backend: Postgres tables for profiles,
 groups, members, trips, riders and frozen monthly settlements, with row level

@@ -60,8 +60,16 @@ export function priceTrip(trip: Trip, policy: BillingPolicy = DEFAULT_POLICY): T
   const occupantIds = occupantsOf(trip, policy);
   const billable = occupantIds.length > 0;
 
+  // Seeded from the date and leg, not the row id. A trip logged offline has a
+  // provisional id until it syncs, and seeding from that would make the split
+  // visibly change — ₹70.01 becoming ₹70.00 — once the server assigned a real
+  // one. Date plus leg is the same before and after, and is unique anyway.
   const sharesMinor = billable
-    ? splitEvenly(totalMinor, occupantIds.length, stableOffset(trip.id, occupantIds.length))
+    ? splitEvenly(
+        totalMinor,
+        occupantIds.length,
+        stableOffset(`${trip.date}:${trip.leg}`, occupantIds.length),
+      )
     : [];
 
   return {

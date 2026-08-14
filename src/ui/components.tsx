@@ -153,16 +153,22 @@ export function Field({
   placeholder,
   suffix,
   autoFocus,
+  secureTextEntry,
+  editable = true,
 }: {
   label: string;
   value: string;
   onChangeText: (v: string) => void;
-  keyboardType?: 'default' | 'decimal-pad';
+  keyboardType?: 'default' | 'decimal-pad' | 'email';
   placeholder?: string;
   suffix?: string;
   autoFocus?: boolean;
+  secureTextEntry?: boolean;
+  editable?: boolean;
 }) {
   const p = usePalette();
+  const isEmail = keyboardType === 'email';
+
   return (
     <View style={{ gap: spacing.xs, flex: 1 }}>
       <Text style={{ color: p.textMuted, fontSize: 12, fontWeight: '600' }}>{label}</Text>
@@ -173,15 +179,23 @@ export function Field({
           backgroundColor: p.surfaceAlt,
           borderRadius: radius.md,
           paddingHorizontal: spacing.md,
+          opacity: editable ? 1 : 0.6,
         }}
       >
         <TextInput
           value={value}
           onChangeText={onChangeText}
-          keyboardType={keyboardType}
+          keyboardType={isEmail ? 'email-address' : keyboardType}
           placeholder={placeholder}
           placeholderTextColor={p.textMuted}
           autoFocus={autoFocus}
+          secureTextEntry={secureTextEntry}
+          editable={editable}
+          // Autocapitalising an email address is the single most common way to
+          // fail a login on a phone.
+          autoCapitalize={isEmail || secureTextEntry ? 'none' : 'sentences'}
+          autoCorrect={!isEmail && !secureTextEntry}
+          textContentType={isEmail ? 'emailAddress' : secureTextEntry ? 'password' : 'none'}
           style={{ flex: 1, color: p.text, fontSize: 16, paddingVertical: 12 }}
         />
         {suffix ? <Text style={{ color: p.textMuted, fontSize: 13 }}>{suffix}</Text> : null}

@@ -4,65 +4,78 @@ Log who drove and who rode, twice a day. At the end of the month the app works
 out what each person owes and reduces it to the shortest possible list of
 payments.
 
-One React Native codebase, running on both iPhone and Android.
+Everyone signs in with their own account and sees the same shared trips. One
+React Native codebase, running on iPhone and Android.
 
-## Running it
+## Setting it up
 
-### In a browser — fastest look
+### 1. Create the backend
+
+1. Make a free project at [supabase.com](https://supabase.com).
+2. Apply the schema — either link the CLI and push:
+   ```bash
+   npx supabase link --project-ref <your-ref>
+   npx supabase db push
+   ```
+   or paste `supabase/migrations/20260814000000_carpool_init.sql` into the
+   dashboard's SQL editor and run it.
+3. Copy `.env.example` to `.env` and fill in the Project URL and anon key from
+   **Project Settings → API**.
+
+The anon key is meant to ship inside the app — it grants nothing on its own,
+because every table is behind row level security. **Never put the service_role
+key in `.env`**; `EXPO_PUBLIC_*` values are compiled into the bundle.
+
+### 2. Run it
 
 ```bash
 npm install
-npm run web
+npm start          # scan the QR with Expo Go
+npm run web        # or just open it in a browser
 ```
 
-No phone, no QR code. The share button falls back to the clipboard here, since
-browsers have no share sheet.
-
-### On a phone, for development
-
-```bash
-npm start     # then scan the QR with Expo Go
-```
-
-> **The project is pinned to Expo SDK 54 deliberately — do not bump it casually.**
->
-> Expo Go (client 2.25.x, the current store release) ships support for **SDK 54
-> only**. SDK 55, 56 and 57 exist on npm but have *no* Expo Go build at all —
-> Expo expects development builds for those. On a newer SDK, Expo Go fails with
-> *"Project is incompatible with this version of Expo Go"* and
-> `Incompatible SDK version`, and no amount of updating Expo Go fixes it.
->
-> Before any SDK upgrade, check what Expo Go actually supports:
+> Expo Go supports **SDK 54 only**, which is why the project is pinned there.
+> Check before any SDK bump — the npm `latest` tag is not the signal:
 > ```bash
 > curl -s https://api.expo.dev/v2/versions/latest | grep -o '"expoGoSdkVersion":"[^"]*"'
 > ```
-> If you want a newer SDK, you must move to a development build (below) at the
-> same time.
+> Going newer means moving to a development build in the same change.
 
-Expo Go also needs the `npm start` server running on your computer, with the
-phone on the same Wi-Fi. That is fine for development and useless for daily
-use — for that, build the app properly:
+### 3. First accounts
 
-### As a real installable app — for the pool to actually use
+The first person to sign up creates the pool and becomes its admin. Everyone
+else taps **Join with an invite code** and enters the six-character code from
+the People screen.
+
+### 4. Make yourself platform admin (optional)
+
+A platform admin sees every pool and its money. This is deliberately not
+grantable from the app — an in-app path to super-user is a privilege escalation
+waiting to happen. Run it in the SQL editor:
+
+```sql
+update public.profiles set is_platform_admin = true
+where id = (select id from auth.users where email = 'you@example.com');
+```
+
+### 5. Keep the project awake
+
+Supabase pauses Free-plan projects after **7 days of low activity**, and a
+paused project means a dead app until someone clicks restore in the dashboard.
+`.github/workflows/keep-supabase-awake.yml` pings the database daily — add
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` as repository secrets to arm it. The Pro
+plan removes the risk outright.
+
+### 6. Build a real app for the pool
+
+Expo Go needs your computer running `npm start` on the same Wi-Fi, so it is for
+development only. For daily use:
 
 ```bash
 npm install -g eas-cli
-eas login                              # free Expo account
-eas build --profile preview --platform android   # produces an .apk to share
-eas build --profile preview --platform ios       # needs an Apple Developer account
-```
-
-`eas.json` is already configured. The Android APK installs directly and can be
-passed around the group; it runs standalone with no computer involved. iOS
-sideloading needs a paid Apple Developer account (~$99/yr) — the one place the
-two platforms genuinely differ in effort.
-
-### Checks
-
-```bash
-npm test           # billing engine — 26 tests
-npm run typecheck
-npm run sample-bill   # print a realistic month's bill to the terminal
+eas login
+eas build --profile preview --platform android   # shareable .apk
+eas build --profile preview --platform ios       # needs a paid Apple account
 ```
 
 ## How the money works
@@ -76,26 +89,26 @@ trip total = fuel cost + tolls/parking
 ```
 
 The driver pays the pump, so the group owes them the trip total. Every occupant
-is charged an equal share of it. Over a month those two effects net off into a
-single balance per person.
+is charged an equal share. Over a month those net into one balance per person,
+then collapse into the fewest payments that clear everyone.
 
-**Who counts as an occupant** is the one rule worth agreeing on up front, and
-it is a setting (*Rates & rules → Driver pays a share too*):
+**Who counts as an occupant** is the one rule worth agreeing on up front, and it
+is a setting (*Rates & rules → Driver pays a share too*):
 
 - **On (default)** — everyone in the car splits equally, driver included. With
-  drivers rotating this self-balances: drive more than your share of the month
-  and you end up owed money.
+  drivers rotating this self-balances: drive more than your share and you end up
+  owed money.
 - **Off** — passengers cover the whole cost and driving is the driver's
-  contribution instead of money. Fits pools where one person always drives.
+  contribution instead of money.
 
 **Wear & tear multiplier** marks fuel up to cover tyres, servicing and
 depreciation — 1.0 is fuel only, ~1.2 is a common "fuel plus wear" figure. Tolls
-and parking are always passed through at cost, never marked up.
+and parking are always passed through at cost.
 
 ### Worked example
 
-40 km at 15 km/L with petrol at ₹105/L is 2.67 L, so ₹280.00. Asha drives,
-three others ride:
+40 km at 15 km/L with petrol at ₹105/L is 2.67 L, so ₹280.00. Asha drives, three
+others ride:
 
 | | |
 |---|---|
@@ -103,21 +116,45 @@ three others ride:
 | Asha (paid ₹280, used ₹70) | **+₹210.00** |
 | Each passenger | **−₹70.00** |
 
-Do that for a month and the Bill screen turns the balances into
-"Bhavya → Asha ₹410", ready to paste into the group chat.
+A month of that becomes "Bhavya → Asha ₹410", ready to paste into the group chat.
+
+## Roles
+
+| | Member | Group admin | Platform admin |
+|---|---|---|---|
+| Log and edit trips | ✅ | ✅ | — |
+| See the pool's bill | ✅ | ✅ | ✅ |
+| Change rates and splitting rules | — | ✅ | — |
+| Add/remove people, promote admins | — | ✅ | — |
+| See **every** pool and its money | — | — | ✅ |
+
+Anyone in the pool can log a drive — whoever has a free hand records it, not
+necessarily the person who drove.
+
+## Checks
+
+```bash
+npm test                 # billing engine + offline queue — 37 tests
+npm run typecheck
+npm run sample-bill      # print a realistic month to the terminal
+
+npm run db:start         # local Supabase (needs Docker)
+npm run test:db          # row level security, against real Postgres
+npm run test:integration # full client contract, against real Postgres
+```
+
+`test:db` and `test:integration` are the ones that matter most: they run the
+real policies and the real queries against a real database, which is where the
+failures actually live.
 
 ## Where things are
 
 | Path | What it is |
 |---|---|
-| `src/billing/` | Pure cost-splitting engine. No React, fully tested. |
-| `src/screens/` | Today, Log a drive, Monthly bill, People, Rates & rules. |
-| `src/store/` | App state and on-device persistence. |
-| `supabase/schema.sql` | Shared backend for multi-phone sync (not yet wired). |
+| `src/billing/` | Pure cost-splitting engine. No React, no I/O, fully tested. |
+| `src/data/` | Supabase client and every query the app makes. |
+| `src/store/` | Shared state, on-device cache, offline write queue. |
+| `src/auth/` | Session handling. |
+| `src/screens/` | Sign in, pool setup, Today, Log a drive, Bill, People, Rules, Admin. |
+| `supabase/` | Schema migration and the security test suite. |
 | `docs/` | Architecture, current state, roadmap. |
-
-## Current limitation
-
-v0.1 keeps data **on one phone**. Everyone can install it, but one person logs
-the trips and shares the monthly bill to the group. Multi-phone sync is designed
-and schema'd — see `docs/ROADMAP.md`.

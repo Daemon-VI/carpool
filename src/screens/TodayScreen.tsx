@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
-import { buildMonthlyBill, formatMoney, priceTrip, type Leg, type Trip } from '../billing';
+import { buildMonthlyBill, formatMoney, priceTrip, type BillingPolicy, type Leg, type Trip } from '../billing';
+import { useAuth } from '../auth/AuthProvider';
 import { addDays, currentPeriod, formatDayLabel, isToday, isWeekend, todayISO } from '../lib/date';
 import { useCarpool } from '../store/CarpoolProvider';
-import { Body, Button, Card, Divider, EmptyState, LinkButton, Row, Screen, SectionTitle, Title } from '../ui/components';
+import { Body, Button, Card, Divider, LinkButton, Row, SectionTitle, Title } from '../ui/components';
+import { SyncBanner } from '../ui/SyncBanner';
 import { radius, spacing, usePalette } from '../ui/theme';
 import type { ScreenProps } from '../navigation/types';
 
@@ -15,10 +17,11 @@ const LEGS: { leg: Leg; label: string }[] = [
 
 export default function TodayScreen({ navigation }: ScreenProps<'Today'>) {
   const p = usePalette();
-  const { state, memberName } = useCarpool();
+  const { profile } = useAuth();
+  const { data, currentUserId, memberName, syncing, refresh } = useCarpool();
   const [date, setDate] = useState(todayISO());
 
-  const { group, members, trips, currentUserId } = state;
+  const { group, members, trips } = data;
   const currency = group.policy.currency;
 
   const dayTrips = useMemo(() => trips.filter((t) => t.date === date), [trips, date]);
@@ -33,22 +36,14 @@ export default function TodayScreen({ navigation }: ScreenProps<'Today'>) {
 
   const myStatement = bill.statements.find((s) => s.userId === currentUserId);
 
-  if (members.length === 0) {
-    return (
-      <Screen>
-        <Card>
-          <EmptyState
-            title="Set up your pool"
-            body="Add everyone who shares the ride. You can change the list later — past trips keep their original names."
-          />
-          <Button label="Add people" onPress={() => navigation.navigate('Members')} />
-        </Card>
-      </Screen>
-    );
-  }
-
   return (
-    <Screen>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: p.bg }}
+      contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl * 2, gap: spacing.md }}
+      refreshControl={<RefreshControl refreshing={syncing} onRefresh={refresh} tintColor={p.accent} />}
+    >
+      <SyncBanner />
+
       {/* Where you stand this month, up top — the question people open the app for. */}
       <Pressable onPress={() => navigation.navigate('Bill')}>
         <Card>
@@ -61,18 +56,14 @@ export default function TodayScreen({ navigation }: ScreenProps<'Today'>) {
                   color: !myStatement || myStatement.net === 0 ? p.text : myStatement.net > 0 ? p.positive : p.negative,
                 }}
               >
-                {myStatement && myStatement.net !== 0
-                  ? formatMoney(Math.abs(myStatement.net), currency)
-                  : formatMoney(0, currency)}
+                {formatMoney(Math.abs(myStatement?.net ?? 0), currency)}
               </Title>
               <Body muted>
-                {!currentUserId
-                  ? 'Tell the app which member you are'
-                  : !myStatement || myStatement.net === 0
-                    ? 'You are square'
-                    : myStatement.net > 0
-                      ? 'you get back'
-                      : 'you owe'}
+                {!myStatement || myStatement.net === 0
+                  ? 'You are square'
+                  : myStatement.net > 0
+                    ? 'you get back'
+                    : 'you owe'}
               </Body>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -88,18 +79,28 @@ export default function TodayScreen({ navigation }: ScreenProps<'Today'>) {
 
       <SectionTitle>Log a drive</SectionTitle>
 
-      {/* Date stepper. A physical date picker is overkill: you log today's
-          commute today, or yesterday's when you forgot. */}
+      {/* Date stepper. A calendar picker is overkill: you log today's commute
+          today, or yesterday's when you forgot. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <StepButton label="‹" onPress={() => setDate(addDays(date, -1))} />
         <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
           <Title style={{ fontSize: 16 }}>{isToday(date) ? 'Today' : formatDayLabel(date)}</Title>
-          <Body muted>{isToday(date) ? formatDayLabel(date) : isWeekend(date) ? 'Weekend' : ''}</Body>
+          <Body muted>{isToday(date) ? formatDayLabel(date) : isWeekend(date) ? 'Weekend' : ' '}</Body>
         </View>
         <StepButton label="›" onPress={() => setDate(addDays(date, 1))} disabled={date >= todayISO()} />
       </View>
 
       {!isToday(date) ? <LinkButton label="Jump back to today" onPress={() => setDate(todayISO())} /> : null}
+
+      {members.length <= 1 ? (
+        <Card>
+          <Body muted>
+            You are the only person in this pool so far. Share the invite code from People so the
+            others can join — a trip needs passengers before there is anything to split.
+          </Body>
+          <Button label="Show the invite code" kind="secondary" onPress={() => navigation.navigate('Members')} />
+        </Card>
+      ) : null}
 
       {LEGS.map(({ leg, label }) => {
         const trip = dayTrips.find((t) => t.leg === leg);
@@ -122,8 +123,14 @@ export default function TodayScreen({ navigation }: ScreenProps<'Today'>) {
         <LinkButton label={`People (${members.length})`} onPress={() => navigation.navigate('Members')} />
         <Divider />
         <LinkButton label="Rates & splitting rules" onPress={() => navigation.navigate('Settings')} />
+        {profile?.isPlatformAdmin ? (
+          <>
+            <Divider />
+            <LinkButton label="Admin — every pool" onPress={() => navigation.navigate('Admin')} />
+          </>
+        ) : null}
       </Card>
-    </Screen>
+    </ScrollView>
   );
 }
 
@@ -162,7 +169,7 @@ function LegCard({
   trip?: Trip;
   currency: string;
   currentUserId: string | null;
-  policy: Parameters<typeof priceTrip>[1];
+  policy: BillingPolicy;
   memberName: (id: string) => string;
   onPress: () => void;
 }) {
@@ -180,6 +187,7 @@ function LegCard({
   const breakdown = priceTrip(trip, policy);
   const myIndex = currentUserId ? breakdown.occupantIds.indexOf(currentUserId) : -1;
   const riderNames = trip.riderIds.map(memberName).join(', ') || 'nobody else';
+  const unsynced = trip.id.startsWith('local:');
 
   return (
     <Pressable onPress={onPress}>
@@ -197,8 +205,8 @@ function LegCard({
         ) : (
           <Row left="Your share" right="not in the car" />
         )}
-        <Body muted style={{ color: p.accent }}>
-          Tap to edit
+        <Body muted style={{ color: unsynced ? p.warning : p.accent }}>
+          {unsynced ? 'Saved on this phone — not synced yet · tap to edit' : 'Tap to edit'}
         </Body>
       </Card>
     </Pressable>

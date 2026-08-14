@@ -1,4 +1,4 @@
-import type { BillingPolicy, Trip } from '../billing';
+import type { BillingPolicy } from '../billing';
 
 export interface Member {
   id: string;
@@ -11,6 +11,9 @@ export interface GroupSettings {
    * Prefilled onto each new trip. A commuter pool drives the same route every
    * day, so typing the distance twice a day is pure friction — but it stays
    * editable for the days the route is different.
+   *
+   * Only ever a default: each trip stores the rates it was saved with, so
+   * changing these never rewrites a bill anyone has already paid.
    */
   defaultDistanceKm: number;
   defaultMileageKmPerL: number;
@@ -18,22 +21,13 @@ export interface GroupSettings {
   policy: BillingPolicy;
 }
 
-export interface CarpoolState {
-  /** Bumped when the persisted shape changes, so migrations have something to key off. */
-  version: number;
-  group: GroupSettings;
-  members: Member[];
-  trips: Trip[];
-  /** Which member is using this phone. Drives the "you owe" framing everywhere. */
-  currentUserId: string | null;
-}
-
-export const STATE_VERSION = 1;
-
-export const INITIAL_STATE: CarpoolState = {
-  version: STATE_VERSION,
+/**
+ * Shown while a pool's real settings are still loading, so the first paint has
+ * sensible numbers rather than zeroes or a spinner in every field.
+ */
+export const INITIAL_STATE: { group: GroupSettings } = {
   group: {
-    name: 'My Carpool',
+    name: 'Carpool',
     defaultDistanceKm: 20,
     defaultMileageKmPerL: 15,
     defaultFuelPricePerL: 105,
@@ -43,7 +37,4 @@ export const INITIAL_STATE: CarpoolState = {
       currency: 'INR',
     },
   },
-  members: [],
-  trips: [],
-  currentUserId: null,
 };

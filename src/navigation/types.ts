@@ -9,6 +9,8 @@ export type RootStackParamList = {
   Bill: undefined;
   Members: undefined;
   Settings: undefined;
+  /** Platform-admin oversight of every pool. */
+  Admin: undefined;
 };
 
 export type ScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProps<

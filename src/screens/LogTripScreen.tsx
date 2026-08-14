@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { formatMoney, priceTrip, type Trip } from '../billing';
 import { confirmDestructive } from '../lib/confirm';
 import { formatDayLabel } from '../lib/date';
-import { newId } from '../lib/id';
 import { useCarpool } from '../store/CarpoolProvider';
 import {
   Body,
@@ -28,11 +27,11 @@ const num = (s: string) => {
 
 export default function LogTripScreen({ route, navigation }: ScreenProps<'LogTrip'>) {
   const p = usePalette();
-  const { state, dispatch, memberName } = useCarpool();
-  const { date, leg, tripId } = route.params;
-  const { group, members, currentUserId } = state;
+  const { data, currentUserId, saveTrip, deleteTrip } = useCarpool();
+  const { date, leg } = route.params;
+  const { group, members, trips } = data;
 
-  const existing = tripId ? state.trips.find((t) => t.id === tripId) : undefined;
+  const existing = trips.find((t) => t.date === date && t.leg === leg);
 
   const [driverId, setDriverId] = useState(
     existing?.driverId ?? currentUserId ?? members[0]?.id ?? '',
@@ -48,6 +47,7 @@ export default function LogTripScreen({ route, navigation }: ScreenProps<'LogTri
   const [price, setPrice] = useState(String(existing?.fuelPricePerL ?? group.defaultFuelPricePerL));
   const [extras, setExtras] = useState(existing?.extras ? String(existing.extras) : '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [busy, setBusy] = useState(false);
 
   const currency = group.policy.currency;
 
@@ -92,21 +92,36 @@ export default function LogTripScreen({ route, navigation }: ScreenProps<'LogTri
     }
   }, [draft, group.policy]);
 
-  function save() {
-    if (!draft) return;
-    dispatch({ type: 'upsertTrip', trip: { ...draft, id: existing?.id ?? newId('t') } });
-    navigation.goBack();
+  async function save() {
+    if (!draft || busy) return;
+    setBusy(true);
+    try {
+      await saveTrip({
+        date,
+        leg,
+        driverId: draft.driverId,
+        distanceKm: draft.distanceKm,
+        mileageKmPerL: draft.mileageKmPerL,
+        fuelPricePerL: draft.fuelPricePerL,
+        extras: draft.extras,
+        notes: draft.notes,
+        riderIds: draft.riderIds,
+      });
+      navigation.goBack();
+    } finally {
+      setBusy(false);
+    }
   }
 
   function remove() {
     if (!existing) return;
     confirmDestructive({
       title: 'Delete this trip?',
-      message: 'It will be removed from this month’s bill.',
+      message: 'It will be removed from this month’s bill for everyone in the pool.',
       cancelLabel: 'Keep',
       confirmLabel: 'Delete',
-      onConfirm: () => {
-        dispatch({ type: 'deleteTrip', id: existing.id });
+      onConfirm: async () => {
+        await deleteTrip(existing);
         navigation.goBack();
       },
     });
@@ -143,7 +158,7 @@ export default function LogTripScreen({ route, navigation }: ScreenProps<'LogTri
               tone="neutral"
             />
           ))}
-        {members.length <= 1 ? <Body muted>Add more people to the group first.</Body> : null}
+        {members.length <= 1 ? <Body muted>Nobody else has joined this pool yet.</Body> : null}
       </View>
 
       <SectionTitle>The numbers</SectionTitle>
@@ -153,7 +168,7 @@ export default function LogTripScreen({ route, navigation }: ScreenProps<'LogTri
           <Field label="Mileage" value={mileage} onChangeText={setMileage} keyboardType="decimal-pad" suffix="km/L" />
         </View>
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <Field label="Fuel price" value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix={`/L`} />
+          <Field label="Fuel price" value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix="/L" />
           <Field
             label="Tolls / parking"
             value={extras}
@@ -192,7 +207,11 @@ export default function LogTripScreen({ route, navigation }: ScreenProps<'LogTri
         )}
       </Card>
 
-      <Button label={existing ? 'Save changes' : 'Save trip'} onPress={save} disabled={!preview} />
+      <Button
+        label={busy ? 'Saving…' : existing ? 'Save changes' : 'Save trip'}
+        onPress={save}
+        disabled={!preview || busy}
+      />
       {existing ? <Button label="Delete trip" kind="danger" onPress={remove} /> : null}
       <Button label="Cancel" kind="secondary" onPress={() => navigation.goBack()} />
     </Screen>

@@ -1,82 +1,77 @@
 # Project state
 
-**As of 14 August 2026 — v0.1, first milestone.**
+**As of 14 August 2026 — v0.2, multi-user.**
 
-## What exists and is verified
+## What exists and how it was verified
 
-| Area | State | How it was checked |
+| Area | State | Verified by |
 |---|---|---|
-| Billing engine (`src/billing`) | Complete | 26 tests, all passing (`npm test`) |
-| App screens | Complete — 5 screens | Bundles for Android (845), iOS (847) and web (482 modules) on SDK 54 |
-| On-device persistence | Complete | Typechecks; not yet exercised on a physical device |
-| Web preview | Works | Static export served and returns 200 |
-| Supabase schema | Written, **not applied** | Never run against a live Postgres |
-| Multi-device sync | **Not built** | — |
+| Billing engine | Complete | 26 unit tests |
+| Offline write queue | Complete | 11 unit tests |
+| Database schema, roles, RLS | Complete | RLS suite against real Postgres |
+| Client queries and RPCs | Complete | 33 integration checks against real Postgres |
+| Email + password accounts | Complete | Exercised by the integration suite |
+| Pools: create, join by code | Complete | Integration suite |
+| Group admin, platform admin | Complete | Both suites |
+| App screens (8) | Complete | Bundles for Android (911), iOS (912), web (550 modules) |
+| Keep-alive for Supabase pausing | Written | **Never run — needs a deployed project** |
 
-Both `tsc` passes (app + tests) are clean.
+Both `tsc` passes are clean. 37 unit tests pass.
 
-## What has NOT been run
+## What has NOT been verified
 
-The honest gap: **the app has never been rendered.** It compiles and bundles for
-all three platforms, which rules out import, type and syntax errors, but says
-nothing about layout, touch targets, or whether AsyncStorage round-trips
-correctly. `npm run web` is the quickest way to close most of that gap.
+**The app has still never been rendered on a device.** Everything below the UI
+is tested against a real database, but layout, touch targets and the actual
+sign-in flow on a phone are unproven. `npm run web` is the fastest way to close
+most of that.
 
-## Known platform notes
+Specifically unproven:
 
-- **Pinned to Expo SDK 54, on purpose.** The current Expo Go store client
-  (2.25.1) supports SDK 54 and nothing newer — SDK 55–57 have no Expo Go release
-  at all, since Expo now expects development builds for them. The project was
-  built on SDK 57 first and had to be moved back; `expo config` should report
-  `sdkVersion: '54.0.0'`.
+- **Password reset.** `resetPasswordForEmail` sends a link that opens a web
+  page; the app has no deep-link handler for completing the reset in-app. On a
+  real project the user would land in a browser. This is the largest known gap.
+- **Email confirmation.** If the Supabase project has confirmations enabled,
+  signup will not sign the user straight in. The screen says so, but the flow
+  has only been tested with confirmations off (the local default).
+- The keep-alive workflow has never fired.
+- Realtime is not used: a second phone sees new trips on refresh, foreground, or
+  pull-to-refresh, not instantly.
 
-  Authoritative check before any SDK bump — `expoGoSdkVersion` is the field
-  that matters, not the npm `latest` tag:
-  ```bash
-  curl -s https://api.expo.dev/v2/versions/latest | grep -o '"expoGoSdkVersion":"[^"]*"'
-  ```
-  Going past it requires switching to a development build at the same time.
-- **Expo Go is for development only** — it needs the Metro server running on a
-  computer and the phone on the same Wi-Fi. Daily use by the pool needs an EAS
-  build; `eas.json` is configured with a `preview` profile that emits an APK.
-- **`Alert.alert` does nothing under react-native-web**, so every destructive
-  confirm goes through `src/lib/confirm.ts`, which falls back to the browser's
-  own dialog. Same reason `src/lib/share.ts` falls back to the clipboard.
+## Two bugs the database tests caught
 
-The Supabase schema has likewise never been applied to a real database, so the
-RLS policies are unverified — in particular the recursive-policy trap that
-`is_group_member()` is written as `SECURITY DEFINER` to avoid.
+Both would have shipped and broken everything, and neither is visible by reading
+the code:
 
-## Current functional limitation
+1. **No table grants.** RLS decides *which rows*; SQL grants decide whether the
+   role may touch the table at all. Policies alone give "permission denied for
+   table groups" on every single request. Later the same gap turned up for
+   `service_role`, which would have broken every server-side task.
+2. **`INSERT ... RETURNING` also runs the SELECT policy.** `create_group`
+   returns the new id, so `groups_select` was evaluated — and at that instant
+   the creator was not yet a member, because the membership row is written on
+   the next statement. It failed pointing at the *insert* policy, which was
+   correct. Fixed by making the function `SECURITY DEFINER`.
 
-Data lives on **one phone**. The intended v0.1 workflow is that one person in
-the pool logs the trips and shares the monthly bill into the group chat via the
-Share button. Everyone can install the app, but they are not yet looking at the
-same data.
+## Known operational risks
 
-This is a real product limitation, not a stub — the app is genuinely useful this
-way — but it is not the multi-user app the brief describes. Closing that gap is
-milestone 2.
+- **Supabase Free pauses after 7 days of low activity.** A quiet holiday week
+  takes the app down until someone restores it from the dashboard. Mitigated by
+  the daily keep-alive workflow; removed entirely by the Pro plan (~$25/mo).
+- **Expo Go supports SDK 54 only**, so the project is pinned there. It is a
+  ceiling imposed by the tooling, not a choice. Moving to EAS builds lifts it.
+- **GitHub disables scheduled workflows** in a repo with no commits for 60 days,
+  which would silently disarm the keep-alive.
 
-## Key decisions already made
+## Decisions worth knowing
 
-- **Expo / React Native**, one codebase for iPhone and Android, distributed via
-  Expo Go rather than the app stores for now.
-- **Driver pays a share by default.** Everyone in the car splits equally. With
-  rotating drivers this self-balances over a month. Configurable in *Rates &
-  rules* for pools where one person always drives.
-- **Currency defaults to INR**, mileage in km/L, fuel priced per litre.
-- **Trips freeze their own rates** so past bills never change.
-- **Removed members stay on their old trips** so past bills stay reproducible.
+- **Email + password** rather than phone OTP, as asked for.
+- **Anyone in the pool can log a drive**, not just the driver — whoever has a
+  free hand records it.
+- **Trips upsert on (group, date, leg)**, so two people logging the same drive
+  converge on one row instead of racing to duplicate it.
+- **Members are deactivated, never deleted**, so past bills stay reproducible.
+- **Platform admin is not grantable from the app** — only by SQL.
+- **No bulk "delete all trips."** It existed in v0.1 when data was local; on a
+  shared ledger it wipes everyone's bill. Individual trips are still deletable.
 
-See `docs/ARCHITECTURE.md` for the reasoning behind each.
-
-## Running it
-
-```bash
-cd carpool
-npm install
-npm start        # scan the QR with Expo Go on either phone
-npm test
-npm run typecheck
-```
+See `docs/ARCHITECTURE.md` for the reasoning.

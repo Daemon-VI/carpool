@@ -1,0 +1,55 @@
+# Supabase pauses Free-plan projects after 7 days of low activity, and a paused
+# project means the app stops working until somebody opens the dashboard and
+# clicks restore. A pool that goes quiet over a holiday would come back to a
+# dead app.
+#
+# This pings the database once a day so the project never looks idle.
+#
+# Setup: repository → Settings → Secrets and variables → Actions, add
+#   SUPABASE_URL       https://your-project-ref.supabase.co
+#   SUPABASE_ANON_KEY  your anon key
+#
+# Caveat worth knowing: GitHub disables scheduled workflows in a repository with
+# no commits for 60 days. If this repo goes quiet too, either run the workflow
+# manually now and then, or move the ping to an always-on cron service.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    # 03:17 UTC daily. Deliberately not on the hour — every free cron in the
+    # world fires at :00 and the queues are worst then.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the database
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${URL:-}" ] || [ -z "${KEY:-}" ]; then
+            echo "SUPABASE_URL / SUPABASE_ANON_KEY secrets are not set."
+            exit 1
+          fi
+
+          # A real table read, not just a health check, so it registers as
+          # database activity. Row level security returns zero rows to an
+          # anonymous caller, which is exactly what we want: a genuine query
+          # that exposes nothing.
+          status=$(curl -sS -o /tmp/body -w '%{http_code}' \
+            -H "apikey: ${KEY}" \
+            -H "Authorization: Bearer ${KEY}" \
+            "${URL}/rest/v1/groups?select=id&limit=1")
+
+          echo "HTTP ${status}"
+          cat /tmp/body
+
+          if [ "${status}" != "200" ]; then
+            echo "Unexpected status — the project may be paused or the keys rotated."
+            exit 1
+          fi
