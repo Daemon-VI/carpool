@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { formatMoney, priceTrip, type Trip } from '../billing';
+import { confirmDestructive } from '../lib/confirm';
 import { formatDayLabel } from '../lib/date';
 import { newId } from '../lib/id';
 import { useCarpool } from '../store/CarpoolProvider';
@@ -99,17 +100,16 @@ export default function LogTripScreen({ route, navigation }: ScreenProps<'LogTri
 
   function remove() {
     if (!existing) return;
-    Alert.alert('Delete this trip?', 'It will be removed from this month’s bill.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          dispatch({ type: 'deleteTrip', id: existing.id });
-          navigation.goBack();
-        },
+    confirmDestructive({
+      title: 'Delete this trip?',
+      message: 'It will be removed from this month’s bill.',
+      cancelLabel: 'Keep',
+      confirmLabel: 'Delete',
+      onConfirm: () => {
+        dispatch({ type: 'deleteTrip', id: existing.id });
+        navigation.goBack();
       },
-    ]);
+    });
   }
 
   return (

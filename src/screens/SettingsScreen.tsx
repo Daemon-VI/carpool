@@ -1,8 +1,9 @@
 import React from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { BillingPolicy } from '../billing';
 import type { GroupSettings } from '../domain/types';
+import { confirmDestructive } from '../lib/confirm';
 import { useCarpool } from '../store/CarpoolProvider';
 import { Body, Button, Card, Chip, Field, Screen, SectionTitle, Toggle } from '../ui/components';
 import { spacing } from '../ui/theme';
@@ -27,18 +28,12 @@ export default function SettingsScreen(_props: ScreenProps<'Settings'>) {
   };
 
   function clearTrips() {
-    Alert.alert(
-      'Delete every logged trip?',
-      `This removes all ${trips.length} trips and every past bill with them. People and rates are kept. This cannot be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete all',
-          style: 'destructive',
-          onPress: () => trips.forEach((t) => dispatch({ type: 'deleteTrip', id: t.id })),
-        },
-      ],
-    );
+    confirmDestructive({
+      title: 'Delete every logged trip?',
+      message: `This removes all ${trips.length} trips and every past bill with them. People and rates are kept. This cannot be undone.`,
+      confirmLabel: 'Delete all',
+      onConfirm: () => trips.forEach((t) => dispatch({ type: 'deleteTrip', id: t.id })),
+    });
   }
 
   return (

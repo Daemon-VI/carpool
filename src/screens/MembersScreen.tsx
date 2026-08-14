@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
+import { confirmDestructive } from '../lib/confirm';
 import { useCarpool } from '../store/CarpoolProvider';
 import {
   Body,
@@ -33,16 +34,16 @@ export default function MembersScreen(_props: ScreenProps<'Members'>) {
 
   function remove(id: string, memberName: string) {
     const involved = trips.filter((t) => t.driverId === id || t.riderIds.includes(id)).length;
-    Alert.alert(
-      `Remove ${memberName}?`,
-      involved > 0
-        ? `They stay on the ${involved} trip${involved === 1 ? '' : 's'} already logged, so past bills do not change. They just will not appear on new ones.`
-        : 'They have no trips yet, so nothing else changes.',
-      [
-        { text: 'Keep', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: () => dispatch({ type: 'removeMember', id }) },
-      ],
-    );
+    confirmDestructive({
+      title: `Remove ${memberName}?`,
+      message:
+        involved > 0
+          ? `They stay on the ${involved} trip${involved === 1 ? '' : 's'} already logged, so past bills do not change. They just will not appear on new ones.`
+          : 'They have no trips yet, so nothing else changes.',
+      cancelLabel: 'Keep',
+      confirmLabel: 'Remove',
+      onConfirm: () => dispatch({ type: 'removeMember', id }),
+    });
   }
 
   return (

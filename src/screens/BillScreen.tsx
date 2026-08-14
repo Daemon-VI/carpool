@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { buildMonthlyBill, formatMoney } from '../billing';
 import { addMonths, currentPeriod, formatDayLabel, formatPeriodLabel } from '../lib/date';
+import { shareText } from '../lib/share';
 import { billToText } from '../lib/summary';
 import { useCarpool } from '../store/CarpoolProvider';
 import {
@@ -37,12 +38,11 @@ export default function BillScreen(_props: ScreenProps<'Bill'>) {
     (s) => s.tripsAsDriver > 0 || s.tripsAsRider > 0 || s.net !== 0,
   );
 
+  const [shareResult, setShareResult] = useState<'copied' | 'failed' | null>(null);
+
   async function share() {
-    try {
-      await Share.share({ message: billToText(bill, memberName, group.name) });
-    } catch (err) {
-      console.warn('Sharing the bill failed.', err);
-    }
+    const outcome = await shareText(billToText(bill, memberName, group.name));
+    setShareResult(outcome === 'shared' ? null : outcome);
   }
 
   return (
@@ -120,6 +120,13 @@ export default function BillScreen(_props: ScreenProps<'Bill'>) {
           </Card>
 
           <Button label="Share this bill" onPress={share} />
+          {shareResult ? (
+            <Body muted style={{ textAlign: 'center' }}>
+              {shareResult === 'copied'
+                ? 'Copied to the clipboard — paste it into the group chat.'
+                : 'Could not share the bill from this device.'}
+            </Body>
+          ) : null}
 
           <Pressable onPress={() => setShowTrips((v) => !v)}>
             <Card>

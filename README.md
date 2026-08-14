@@ -8,18 +8,52 @@ One React Native codebase, running on both iPhone and Android.
 
 ## Running it
 
+### In a browser — fastest look
+
 ```bash
 npm install
-npm start
+npm run web
 ```
 
-Then scan the QR code with **Expo Go** ([iOS](https://apps.apple.com/app/expo-go/id982107779),
-[Android](https://play.google.com/store/apps/details?id=host.exp.exponent)). Both
-phones can run it from the same command — no build step, no store submission.
+No phone, no QR code. The share button falls back to the clipboard here, since
+browsers have no share sheet.
+
+### On a phone, for development
 
 ```bash
-npm test        # billing engine — 26 tests
+npm start     # then scan the QR with Expo Go
+```
+
+**Expo Go must be up to date.** This project is on Expo SDK 57, and Expo Go
+supports only the current SDK — an older copy fails with *"Project is
+incompatible with this version of Expo Go"* and `Incompatible SDK version`.
+Update it from the [Play Store](https://play.google.com/store/apps/details?id=host.exp.exponent)
+or [App Store](https://apps.apple.com/app/expo-go/id982107779) and rescan.
+
+Note that Expo Go also needs the `npm start` server running on your computer,
+with the phone on the same Wi-Fi. That is fine for development and useless for
+daily use — for that, build the app properly:
+
+### As a real installable app — for the pool to actually use
+
+```bash
+npm install -g eas-cli
+eas login                              # free Expo account
+eas build --profile preview --platform android   # produces an .apk to share
+eas build --profile preview --platform ios       # needs an Apple Developer account
+```
+
+`eas.json` is already configured. The Android APK installs directly and can be
+passed around the group; it runs standalone with no computer involved. iOS
+sideloading needs a paid Apple Developer account (~$99/yr) — the one place the
+two platforms genuinely differ in effort.
+
+### Checks
+
+```bash
+npm test           # billing engine — 26 tests
 npm run typecheck
+npm run sample-bill   # print a realistic month's bill to the terminal
 ```
 
 ## How the money works
