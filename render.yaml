@@ -16,11 +16,14 @@ services:
   - type: web
     name: carpool
     runtime: static
-    plan: free
+    # No `plan` here on purpose. Static sites have no instance types, so the
+    # field does not apply — and setting it fails validation with
+    # "no such plan free for service type web", which reads like the service
+    # type is wrong when the type is fine and the plan line is simply surplus.
 
     # npm ci, not npm install: it installs exactly what package-lock.json
     # pins, so a deploy months from now builds the same tree as today.
-    buildCommand: npm ci && npx expo export --platform web --output-dir dist
+    buildCommand: npm ci && npm run build:web
     staticPublishPath: ./dist
 
     # Previews on every pull request are not worth the build minutes here.
