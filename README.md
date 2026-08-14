@@ -68,15 +68,34 @@ plan removes the risk outright.
 
 ### 6. Build a real app for the pool
 
-Expo Go needs your computer running `npm start` on the same Wi-Fi, so it is for
-development only. For daily use:
+**Expo Go is not a way to run this app.** It downloads the JavaScript from the
+Metro server on your computer every launch, so closing that terminal kills the
+app for everyone. It is a development tool.
+
+A build compiles the bundle into the app itself. After that the only thing that
+has to stay up is Supabase, which is managed — your computer is irrelevant.
 
 ```bash
 npm install -g eas-cli
-eas login
+eas login                                        # free Expo account
 eas build --profile preview --platform android   # shareable .apk
-eas build --profile preview --platform ios       # needs a paid Apple account
 ```
+
+Send the resulting `.apk` link to the pool; anyone can install it directly.
+iOS needs a paid Apple Developer account (~$99/yr) to install outside the App
+Store — the one place the platforms genuinely differ in effort.
+
+**Why the keys are in `eas.json`:** EAS builds in the cloud from your committed
+repository, and `.env` is gitignored, so the build would otherwise produce an app
+with no credentials that fails at the login screen. Committing them is safe and
+changes nothing: `EXPO_PUBLIC_*` values are compiled into every binary anyway, so
+anyone holding the APK already has them. That is exactly why the anon key grants
+nothing on its own and every table sits behind row level security. The
+service_role key must still never appear anywhere in this repo.
+
+When you change a rate, a label, or anything else in the app, rebuild and
+reinstall. Nothing in the app needs a rebuild to change trips, people, or
+splitting rules — those live in the database.
 
 ## How the money works
 

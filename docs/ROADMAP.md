@@ -47,9 +47,19 @@ In rough priority order. The first two are gaps, not enhancements.
   fired. Supabase Free pauses after 7 days idle, and GitHub disables cron in
   repos idle for 60 days — so the mitigation has its own failure mode. If the
   pool depends on this, the Pro plan is the honest answer.
-- **Move off Expo Go.** It needs a computer on the same Wi-Fi, so it is a
-  development tool. A `preview` EAS build is what the pool should install.
-  Doing so also lifts the SDK 54 ceiling — do both in one change.
+- **Move off Expo Go — this is the blocker for real use, not a nicety.** Expo Go
+  fetches the bundle from Metro on a developer's laptop at every launch, so the
+  app only works while someone is running `npm start`. A `preview` EAS build
+  compiles the bundle in and removes that dependency entirely; after it, the only
+  thing that must stay up is Supabase.
+
+  `eas.json` carries the Supabase credentials per profile because EAS builds in
+  the cloud from the committed repo and `.env` is gitignored — without them the
+  build succeeds and the app fails at the login screen, which is a confusing way
+  to find out.
+
+  Doing this also lifts the SDK 54 ceiling, since that limit is Expo Go's. Do
+  both in one change.
 - **Back up the database.** Free-plan projects have no point-in-time recovery. A
   monthly `pg_dump` via the same workflow runner is enough for this data volume.
 
