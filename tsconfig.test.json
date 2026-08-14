@@ -1,0 +1,19 @@
+{
+  // The app config inherits Expo's `customConditions: ["react-native"]`, which
+  // makes TypeScript unable to resolve Node builtins like `node:test`. The
+  // billing engine is plain TypeScript with no React Native in it, so the tests
+  // are typechecked under ordinary bundler resolution instead.
+  "compilerOptions": {
+    "strict": true,
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src/billing/**/*.ts"]
+}
