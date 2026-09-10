@@ -39,6 +39,7 @@
     "test": "node --import tsx --test \"src/billing/*.test.ts\" \"src/store/*.test.ts\"",
     "test:db": "node scripts/run-rls-tests.mjs",
     "test:integration": "tsx scripts/integration.ts",
+    "verify:reset": "tsx scripts/verify-password-reset.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "sample-bill": "tsx scripts/sample-bill.ts",
     "db:start": "supabase start",
